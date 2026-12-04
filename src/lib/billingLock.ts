@@ -52,3 +52,47 @@ export async function updateBillingLock(partial: Partial<BillingLock>): Promise<
   if (fields.length === 0) return;
   await adminDb.collection(COLLECTION).doc(DOC_ID).set(partial, { mergeFields: fields });
 }
+
+// Tasa del dólar en pesos colombianos para mostrar el valor del día.
+// 1) TRM oficial (Superfinanciera, datos.gov.co); 2) y 3) servicios públicos
+// de tasas de cambio como respaldo. BILLING_LOCK_COP_RATE la fija a mano.
+// Se guarda 6 horas en caché.
+export interface CopRate {
+  rate: number;
+  source: string;
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const res = await fetch(url, { signal: controller.signal, next: { revalidate: 21600 } });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const validRate = (n: unknown) => (typeof n === 'number' || typeof n === 'string') && Number(n) > 1000 && Number(n) < 20000;
+
+export async function getUsdCopRate(): Promise<CopRate | null> {
+  const manual = Number(process.env.BILLING_LOCK_COP_RATE);
+  if (validRate(manual)) return { rate: manual, source: 'Tasa fijada' };
+
+  const trm = (await fetchJson('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde%20DESC')) as
+    | { valor?: string }[]
+    | null;
+  if (Array.isArray(trm) && validRate(trm[0]?.valor)) return { rate: Number(trm[0].valor), source: 'TRM oficial' };
+
+  const er = (await fetchJson('https://open.er-api.com/v6/latest/USD')) as { rates?: { COP?: number } } | null;
+  if (er?.rates && validRate(er.rates.COP)) return { rate: Number(er.rates.COP), source: 'Tasa del día' };
+
+  const fx = (await fetchJson('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json')) as {
+    usd?: { cop?: number };
+  } | null;
+  if (fx?.usd && validRate(fx.usd.cop)) return { rate: Number(fx.usd.cop), source: 'Tasa del día' };
+
+  return null;
+}

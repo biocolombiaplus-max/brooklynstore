@@ -7,9 +7,17 @@ import AdminAuthGuard from './AdminAuthGuard';
 import AdminSidebar from './AdminSidebar';
 import OrderAlertListener from './OrderAlertListener';
 import PaymentLockScreen from './PaymentLockScreen';
-import type { BillingLock } from '@/lib/billingLock';
+import type { BillingLock, CopRate } from '@/lib/billingLock';
 
-export default function AdminLayoutClient({ children, billingLock }: { children: React.ReactNode; billingLock: BillingLock }) {
+export default function AdminLayoutClient({
+  children,
+  billingLock,
+  copRate,
+}: {
+  children: React.ReactNode;
+  billingLock: BillingLock;
+  copRate: CopRate | null;
+}) {
   const pathname = usePathname();
   const isLoginPage = pathname === '/admin/login';
   // /admin/agencia controla el bloqueo desde afuera: si quedara detrás del
@@ -42,7 +50,7 @@ export default function AdminLayoutClient({ children, billingLock }: { children:
   if (isLoginPage || isAgenciaPage) return <>{children}</>;
   // Pago pendiente: en lugar del panel solo se muestra el aviso (no se
   // carga ninguna pantalla ni dato del panel por detrás).
-  if (billingLock.active) return <PaymentLockScreen lock={billingLock} />;
+  if (billingLock.active) return <PaymentLockScreen lock={billingLock} copRate={copRate} />;
 
   return (
     <AdminAuthGuard>

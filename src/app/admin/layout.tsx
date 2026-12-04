@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import AdminLayoutClient from '@/components/admin/AdminLayoutClient';
-import { getBillingLock } from '@/lib/billingLock';
+import { getBillingLock, getUsdCopRate } from '@/lib/billingLock';
 
 // Al instalar el panel en la pantalla de inicio (necesario en iPhone para
 // recibir notificaciones) se abre directo en Pedidos, como la app de Shopify.
@@ -16,5 +16,11 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const billingLock = await getBillingLock();
-  return <AdminLayoutClient billingLock={billingLock}>{children}</AdminLayoutClient>;
+  // La tasa del dólar solo se consulta cuando el bloqueo está activo.
+  const copRate = billingLock.active ? await getUsdCopRate() : null;
+  return (
+    <AdminLayoutClient billingLock={billingLock} copRate={copRate}>
+      {children}
+    </AdminLayoutClient>
+  );
 }
