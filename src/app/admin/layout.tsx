@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import AdminLayoutClient from '@/components/admin/AdminLayoutClient';
+import { getBillingLock } from '@/lib/billingLock';
 
 // Al instalar el panel en la pantalla de inicio (necesario en iPhone para
 // recibir notificaciones) se abre directo en Pedidos, como la app de Shopify.
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 // así que no tiene sentido pre-renderizarlo de forma estática en el build.
 export const dynamic = 'force-dynamic';
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <AdminLayoutClient>{children}</AdminLayoutClient>;
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const billingLock = await getBillingLock();
+  return <AdminLayoutClient billingLock={billingLock}>{children}</AdminLayoutClient>;
 }

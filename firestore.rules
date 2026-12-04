@@ -88,5 +88,12 @@ service cloud.firestore {
         && request.resource.data.get('stage', 'visita') in ['visita', 'producto', 'carrito', 'checkout', 'compra']
       );
     }
+
+    // Datos internos de la agencia (bloqueo por pago pendiente): nadie los
+    // lee ni escribe desde el navegador, ni siquiera un admin de la tienda.
+    // Solo el servidor (cuenta de servicio) accede.
+    match /internal/{docId} {
+      allow read, write: if false;
+    }
   }
 }

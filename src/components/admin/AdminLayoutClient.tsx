@@ -6,10 +6,15 @@ import { STAFF_KEY } from '@/lib/visitor';
 import AdminAuthGuard from './AdminAuthGuard';
 import AdminSidebar from './AdminSidebar';
 import OrderAlertListener from './OrderAlertListener';
+import PaymentLockScreen from './PaymentLockScreen';
+import type { BillingLock } from '@/lib/billingLock';
 
-export default function AdminLayoutClient({ children }: { children: React.ReactNode }) {
+export default function AdminLayoutClient({ children, billingLock }: { children: React.ReactNode; billingLock: BillingLock }) {
   const pathname = usePathname();
   const isLoginPage = pathname === '/admin/login';
+  // /admin/agencia controla el bloqueo desde afuera: si quedara detrás del
+  // mismo bloqueo, nadie podría entrar a desactivarlo.
+  const isAgenciaPage = pathname === '/admin/agencia';
 
   // Al instalar el panel en la pantalla de inicio (obligatorio en iPhone
   // para recibir avisos) se usa el manifiesto del admin: ícono "Brooklyn
@@ -34,7 +39,10 @@ export default function AdminLayoutClient({ children }: { children: React.ReactN
     };
   }, []);
 
-  if (isLoginPage) return <>{children}</>;
+  if (isLoginPage || isAgenciaPage) return <>{children}</>;
+  // Pago pendiente: en lugar del panel solo se muestra el aviso (no se
+  // carga ninguna pantalla ni dato del panel por detrás).
+  if (billingLock.active) return <PaymentLockScreen lock={billingLock} />;
 
   return (
     <AdminAuthGuard>
